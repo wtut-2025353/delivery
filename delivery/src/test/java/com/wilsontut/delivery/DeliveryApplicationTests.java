@@ -109,6 +109,10 @@ class DeliveryApplicationTests {
 
         when(usuarioRepository.findByEmail("cliente@test.com")).thenReturn(Optional.of(clienteTest));
         when(productoRepository.findById(10L)).thenReturn(Optional.of(productoTest));
+        when(productoRepository.descontarStock(10L, 2)).thenAnswer(invocation -> {
+            productoTest.setStock(productoTest.getStock() - 2);
+            return 1;
+        });
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocation -> {
             Pedido p = invocation.getArgument(0);
             p.setId(100L);
@@ -122,7 +126,7 @@ class DeliveryApplicationTests {
         assertEquals(new BigDecimal("20.00"), response.getCostoEnvio());
         assertEquals(8, productoTest.getStock()); // Stock reducido de 10 a 8
         assertEquals(EstadoPedido.PENDIENTE, response.getEstado());
-        verify(productoRepository, times(1)).save(productoTest);
+        verify(productoRepository, times(1)).descontarStock(10L, 2);
         verify(pedidoRepository, times(1)).save(any(Pedido.class));
     }
 
@@ -140,6 +144,7 @@ class DeliveryApplicationTests {
 
         when(usuarioRepository.findByEmail("cliente@test.com")).thenReturn(Optional.of(clienteTest));
         when(productoRepository.findById(10L)).thenReturn(Optional.of(productoTest));
+        when(productoRepository.descontarStock(10L, 20)).thenReturn(0);
 
         assertThrows(InsufficientStockException.class, () -> {
             pedidoService.crearPedido(request, "cliente@test.com");
@@ -173,15 +178,19 @@ class DeliveryApplicationTests {
         pedido.addDetalle(detalle);
         productoTest.setStock(8); // Ya se habían descontado 2
 
-        when(pedidoRepository.findById(100L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(pedido));
         when(usuarioRepository.findByEmail("cliente@test.com")).thenReturn(Optional.of(clienteTest));
+        when(productoRepository.restaurarStock(10L, 2)).thenAnswer(invocation -> {
+            productoTest.setStock(productoTest.getStock() + 2);
+            return 1;
+        });
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         PedidoResponse response = pedidoService.cancelarPedido(100L, "cliente@test.com");
 
         assertEquals(EstadoPedido.CANCELADO, response.getEstado());
         assertEquals(10, productoTest.getStock()); // Stock restaurado de 8 a 10
-        verify(productoRepository, times(1)).save(productoTest);
+        verify(productoRepository, times(1)).restaurarStock(10L, 2);
     }
 
     @Test
@@ -193,7 +202,7 @@ class DeliveryApplicationTests {
                 .estado(EstadoPedido.EN_CAMINO)
                 .build();
 
-        when(pedidoRepository.findById(100L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(pedido));
         when(usuarioRepository.findByEmail("cliente@test.com")).thenReturn(Optional.of(clienteTest));
 
         assertThrows(InvalidStatusException.class, () -> {
@@ -210,7 +219,7 @@ class DeliveryApplicationTests {
                 .estado(EstadoPedido.PENDIENTE)
                 .build();
 
-        when(pedidoRepository.findById(100L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(pedido));
         when(usuarioRepository.findByEmail("repartidor@test.com")).thenReturn(Optional.of(repartidorTest));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -228,7 +237,7 @@ class DeliveryApplicationTests {
                 .estado(EstadoPedido.PENDIENTE)
                 .build();
 
-        when(pedidoRepository.findById(100L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(pedido));
         when(usuarioRepository.findByEmail("repartidor@test.com")).thenReturn(Optional.of(repartidorTest));
 
         assertThrows(InvalidStatusException.class, () -> {
@@ -237,11 +246,27 @@ class DeliveryApplicationTests {
     }
 
     @Test
+    @DisplayName("El cambio de estado no permite cancelar sin restaurar stock")
+    void testCambioEstadoACanceladoRechazado() {
+        Pedido pedido = Pedido.builder()
+                .id(100L)
+                .cliente(clienteTest)
+                .estado(EstadoPedido.PENDIENTE)
+                .build();
+
+        when(pedidoRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("repartidor@test.com")).thenReturn(Optional.of(repartidorTest));
+
+        assertThrows(InvalidStatusException.class, () -> {
+            pedidoService.cambiarEstadoPedido(100L, EstadoPedido.CANCELADO, "repartidor@test.com");
+        });
+    }
+
+    @Test
     @DisplayName("Generación y validación de Token JWT")
     void testJwtTokenProvider() {
-        JwtTokenProvider provider = new JwtTokenProvider();
-        org.springframework.test.util.ReflectionTestUtils.setField(provider, "jwtSecret", "DeliverySuperSecretKeyForJWTGeneration2025353KinalAppAuthSecretKeyHere!");
-        org.springframework.test.util.ReflectionTestUtils.setField(provider, "jwtExpirationInMs", 3600000L);
+        JwtTokenProvider provider = new JwtTokenProvider(
+                "clave-de-prueba-suficientemente-larga-para-hs256-1234567890", 3600000L);
 
         String token = provider.generateToken("admin@delivery.com", Rol.ADMIN);
 
@@ -249,5 +274,17 @@ class DeliveryApplicationTests {
         assertTrue(provider.validateToken(token));
         assertEquals("admin@delivery.com", provider.getEmailFromToken(token));
         assertEquals("ADMIN", provider.getRoleFromToken(token));
+    }
+
+    @Test
+    @DisplayName("Debe rechazar un secreto JWT vacío")
+    void testJwtSecretVacio() {
+        assertThrows(IllegalStateException.class, () -> new JwtTokenProvider("", 3600000L));
+    }
+
+    @Test
+    @DisplayName("Debe rechazar un secreto JWT demasiado corto")
+    void testJwtSecretCorto() {
+        assertThrows(IllegalStateException.class, () -> new JwtTokenProvider("corto", 3600000L));
     }
 }

@@ -56,14 +56,13 @@ public class PedidoService {
                 throw new InsufficientStockException("El producto " + producto.getNombre() + " no está disponible actualmente");
             }
 
-            if (producto.getStock() < item.getCantidad()) {
+            // Descuento atómico: la validación de stock ocurre dentro del UPDATE.
+            // Si otra transacción consumió las unidades, esta actualización afecta 0 filas.
+            int filasActualizadas = productoRepository.descontarStock(item.getProductoId(), item.getCantidad());
+            if (filasActualizadas == 0) {
                 throw new InsufficientStockException("Stock insuficiente para el producto: " + producto.getNombre() +
-                        ". Solicitado: " + item.getCantidad() + ", Disponible: " + producto.getStock());
+                        ". Solicitado: " + item.getCantidad());
             }
-
-            // Descontar inventario
-            producto.setStock(producto.getStock() - item.getCantidad());
-            productoRepository.save(producto);
 
             // Calcular subtotal del ítem
             BigDecimal precioUnitario = producto.getPrecio();
@@ -114,7 +113,9 @@ public class PedidoService {
 
     @Transactional(rollbackFor = Exception.class)
     public PedidoResponse cambiarEstadoPedido(Long pedidoId, EstadoPedido nuevoEstado, String userEmail) {
-        Pedido pedido = pedidoRepository.findById(pedidoId)
+        // Bloqueo pesimista: evita que dos repartidores apliquen transiciones
+        // contradictorias sobre el mismo pedido al mismo tiempo.
+        Pedido pedido = pedidoRepository.findByIdForUpdate(pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con ID: " + pedidoId));
 
         Usuario usuario = usuarioRepository.findByEmail(userEmail)
@@ -134,7 +135,9 @@ public class PedidoService {
 
     @Transactional(rollbackFor = Exception.class)
     public PedidoResponse cancelarPedido(Long pedidoId, String userEmail) {
-        Pedido pedido = pedidoRepository.findById(pedidoId)
+        // Bloqueo pesimista: serializa cancelaciones concurrentes. La segunda
+        // solicitud espera, ve el estado CANCELADO y no vuelve a restaurar stock.
+        Pedido pedido = pedidoRepository.findByIdForUpdate(pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con ID: " + pedidoId));
 
         Usuario usuario = usuarioRepository.findByEmail(userEmail)
@@ -152,11 +155,15 @@ public class PedidoService {
 
         pedido.setEstado(EstadoPedido.CANCELADO);
 
-        // Restaurar stock de cada producto del pedido
+        // Restaurar stock de forma atómica. La transición de estado ya está
+        // protegida por el bloqueo, por lo que cada detalle se restaura una sola vez.
         for (DetallePedido detalle : pedido.getDetalles()) {
-            Producto producto = detalle.getProducto();
-            producto.setStock(producto.getStock() + detalle.getCantidad());
-            productoRepository.save(producto);
+            int filasActualizadas = productoRepository.restaurarStock(
+                    detalle.getProducto().getId(), detalle.getCantidad());
+            if (filasActualizadas != 1) {
+                throw new ResourceNotFoundException(
+                        "Producto no encontrado al restaurar stock con ID: " + detalle.getProducto().getId());
+            }
         }
 
         Pedido cancelado = pedidoRepository.save(pedido);
@@ -168,8 +175,10 @@ public class PedidoService {
             return;
         }
 
+        // La cancelación se gestiona exclusivamente en cancelarPedido(), donde
+        // se restaura el stock. Así se evita cancelar sin devolver inventario.
         boolean transicionValida = switch (estadoActual) {
-            case PENDIENTE -> nuevoEstado == EstadoPedido.EN_PREPARACION || nuevoEstado == EstadoPedido.CANCELADO;
+            case PENDIENTE -> nuevoEstado == EstadoPedido.EN_PREPARACION;
             case EN_PREPARACION -> nuevoEstado == EstadoPedido.EN_CAMINO;
             case EN_CAMINO -> nuevoEstado == EstadoPedido.ENTREGADO;
             case ENTREGADO, CANCELADO -> false;

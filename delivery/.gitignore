@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secretos locales ###
+.env
+.env.*
+!.env.example
+application-local.properties
+stress-results.txt

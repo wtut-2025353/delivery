@@ -5,7 +5,15 @@
 # NOTA: Requiere que la aplicación Spring Boot esté corriendo en http://localhost:8080
 # ==============================================================================
 
-BASE_URL="${BASE_URL:-http://localhost:8088/api/v1}"
+BASE_URL="${BASE_URL:-http://localhost:8080/api/v1}"
+
+# Credenciales solo por variables de entorno. No hay contraseñas en el script.
+ADMIN_EMAIL="${ADMIN_EMAIL:-admin@delivery.com}"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:?Define ADMIN_PASSWORD para ejecutar las pruebas}"
+REPARTIDOR_EMAIL="${REPARTIDOR_EMAIL:-repartidor@delivery.com}"
+REPARTIDOR_PASSWORD="${REPARTIDOR_PASSWORD:?Define REPARTIDOR_PASSWORD para ejecutar las pruebas}"
+TEST_CLIENT_PASSWORD="${TEST_CLIENT_PASSWORD:?Define TEST_CLIENT_PASSWORD para registrar el cliente de prueba}"
+
 FAILED_TESTS=0
 TOTAL_TESTS=0
 
@@ -34,7 +42,7 @@ run_test() {
 echo "--- 1. Autenticación ---"
 RESP_ADMIN=$(curl -s -w "\n%{http_code}" -X POST "$BASE_URL/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@delivery.com","password":"123456"}')
+  -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}")
 HTTP_CODE=$(echo "$RESP_ADMIN" | tail -n1)
 BODY=$(echo "$RESP_ADMIN" | sed '$d')
 ADMIN_TOKEN=$(echo "$BODY" | grep -o '"token":"[^"]*' | grep -o '[^"]*$')
@@ -43,7 +51,7 @@ run_test "Login como ADMIN" 200 "$HTTP_CODE" "$BODY"
 # 2. Login REPARTIDOR
 RESP_REP=$(curl -s -w "\n%{http_code}" -X POST "$BASE_URL/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{"email":"repartidor@delivery.com","password":"123456"}')
+  -d "{\"email\":\"$REPARTIDOR_EMAIL\",\"password\":\"$REPARTIDOR_PASSWORD\"}")
 HTTP_CODE=$(echo "$RESP_REP" | tail -n1)
 BODY=$(echo "$RESP_REP" | sed '$d')
 REP_TOKEN=$(echo "$BODY" | grep -o '"token":"[^"]*' | grep -o '[^"]*$')
@@ -54,7 +62,7 @@ RANDOM_NUM=$((1000 + RANDOM % 9000))
 NEW_CLIENT_EMAIL="cliente_${RANDOM_NUM}@delivery.com"
 RESP_REG=$(curl -s -w "\n%{http_code}" -X POST "$BASE_URL/auth/register" \
   -H "Content-Type: application/json" \
-  -d "{\"nombre\":\"Cliente Prueba\",\"direccion\":\"Zona 10\",\"telefono\":\"55554444\",\"email\":\"$NEW_CLIENT_EMAIL\",\"password\":\"123456\"}")
+  -d "{\"nombre\":\"Cliente Prueba\",\"direccion\":\"Zona 10\",\"telefono\":\"55554444\",\"email\":\"$NEW_CLIENT_EMAIL\",\"password\":\"$TEST_CLIENT_PASSWORD\"}")
 HTTP_CODE=$(echo "$RESP_REG" | tail -n1)
 BODY=$(echo "$RESP_REG" | sed '$d')
 CLIENT_TOKEN=$(echo "$BODY" | grep -o '"token":"[^"]*' | grep -o '[^"]*$')

@@ -4,7 +4,14 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8088/api/v1" },
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "adminEmail", "value": "" },
+    { "key": "adminPassword", "value": "" },
+    { "key": "repartidorEmail", "value": "" },
+    { "key": "repartidorPassword", "value": "" },
+    { "key": "clienteEmail", "value": "" },
+    { "key": "clientePassword", "value": "" },
+    { "key": "registerPassword", "value": "" },
     { "key": "adminToken", "value": "" },
     { "key": "clienteToken", "value": "" },
     { "key": "repartidorToken", "value": "" },
@@ -19,7 +26,7 @@
         "method": "POST",
         "url": "{{baseUrl}}/auth/login",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@delivery.com\",\n  \"password\": \"123456\"\n}" }
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}" }
       }
     },
     {
@@ -28,7 +35,7 @@
         "method": "POST",
         "url": "{{baseUrl}}/auth/login",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"email\": \"repartidor@delivery.com\",\n  \"password\": \"123456\"\n}" }
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{repartidorEmail}}\",\n  \"password\": \"{{repartidorPassword}}\"\n}" }
       }
     },
     {
@@ -37,7 +44,7 @@
         "method": "POST",
         "url": "{{baseUrl}}/auth/login",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"email\": \"cliente@delivery.com\",\n  \"password\": \"123456\"\n}" }
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\"\n}" }
       }
     },
     {
@@ -46,7 +53,7 @@
         "method": "POST",
         "url": "{{baseUrl}}/auth/register",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Mario Gomez\",\n  \"direccion\": \"15 Calle 3-45, Zona 14\",\n  \"telefono\": \"5555-8899\",\n  \"email\": \"mario@gmail.com\",\n  \"password\": \"Password123\"\n}" }
+        "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Mario Gomez\",\n  \"direccion\": \"15 Calle 3-45, Zona 14\",\n  \"telefono\": \"5555-8899\",\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{registerPassword}}\"\n}" }
       }
     },
     {

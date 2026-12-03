@@ -3,11 +3,13 @@
 
 # CONFIGURACIÓN GENERAL
 
-BASE_URL="http://localhost:8080/api/v1"
-ADMIN_EMAIL="admin@fastorder.com"
-ADMIN_PASS="Admin123*"
-CLIENTE_EMAIL="cliente@fastorder.com"
-CLIENTE_PASS="Cliente123*"
+BASE_URL="${BASE_URL:-http://localhost:8080/api/v1}"
+
+# Credenciales solo por variables de entorno. No hay contraseñas en el script.
+ADMIN_EMAIL="${ADMIN_EMAIL:-admin@delivery.com}"
+ADMIN_PASS="${ADMIN_PASS:?Define ADMIN_PASS para ejecutar las pruebas}"
+CLIENTE_EMAIL="${CLIENTE_EMAIL:-cliente@fastorder.com}"
+CLIENTE_PASS="${CLIENTE_PASS:?Define CLIENTE_PASS para ejecutar las pruebas}"
 
 
 echo " INICIANDO PRUEBAS UNITARIAS (DELIVERY)"

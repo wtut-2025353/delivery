@@ -1,4 +1,6 @@
--- Inserción inicial de usuarios (Password: 123456 con hash BCrypt)
+-- DATOS DE PRUEBA - SOLO PERFIL "dev"
+-- No cargar este archivo en producción. Estas cuentas usan contraseñas de
+-- demostración y deben rotarse o eliminarse antes de cualquier despliegue real.
 -- Evita duplicados al reiniciar usando INSERT IGNORE
 INSERT IGNORE INTO usuarios (id, nombre, direccion, telefono, email, password, rol) VALUES
 (1, 'Administrador General', 'Zona 1, Ciudad de Guatemala', '5555-1111', 'admin@delivery.com', '$2a$10$3echZIb4yKXSMHAUO.KmFe4HeTVmD3l1nHad4B4oEiQ0xMuRzLVje', 'ADMIN'),

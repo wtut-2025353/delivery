@@ -2,7 +2,7 @@
 
 API RESTful desarrollada para la gestión de servicios de delivery, control de inventario de comercios, generación de pedidos en tiempo real y asignación de repartidores con seguridad basada en roles y tokens JWT.
 
-## Tecnologias Utilizadas
+## Tecnologías Utilizadas
 
 - **Lenguaje:** Java 21
 - **Framework Principal:** Spring Boot 3.2.2
@@ -14,110 +14,161 @@ API RESTful desarrollada para la gestión de servicios de delivery, control de i
 
 ## Requisitos Previos
 
-- Java Development Kit (JDK) 17 o superior instalado y configurado en el PATH.
+- Java Development Kit (JDK) 21 instalado y configurado en el PATH.
 - MySQL Server 8.0 en ejecución en el puerto 3306.
 - Git instalado (opcional, para ejecución de scripts bash).
 
-## Configuracion de Base de Datos
+## Configuración de Base de Datos y Secretos
 
-1. Asegurarse de que el servicio de MySQL se encuentre en ejecución.
-2. Crear la base de datos o verificar que el usuario tenga permisos suficientes. La aplicación creará automáticamente la base de datos `delivery_in5am` al iniciar si no existe.
+La aplicación **no incluye credenciales ni secretos por defecto**. Antes de iniciar debes definir estas variables de entorno:
 
-Credenciales por defecto configuradas en `src/main/resources/application.properties`:
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `DB_URL` | No | URL JDBC. Por defecto apunta a `jdbc:mysql://localhost:3306/delivery_in5am`. |
+| `DB_USERNAME` | Sí | Usuario de MySQL. |
+| `DB_PASSWORD` | Sí | Contraseña de MySQL. |
+| `JWT_SECRET` | Sí | Secreto aleatorio de al menos 32 bytes. Sin él la aplicación no arranca. |
+| `JWT_EXPIRATION_MS` | No | Duración del token en milisegundos. Por defecto `86400000` (24 horas). |
+| `PORT` | No | Puerto HTTP. Por defecto `8080`. |
+| `SPRING_PROFILES_ACTIVE` | No | Usa `dev` únicamente para cargar datos de prueba locales. |
 
-- URL: `jdbc:mysql://localhost:3306/delivery_in5am`
-- Usuario: `IN5AM`
-- Contraseña: `_odmon5Am`
+Genera un secreto JWT seguro con:
 
-En caso de requerir valores distintos, se pueden sobreescribir mediante variables de entorno:
-- `DB_URL`
-- `DB_USERNAME`
-- `DB_PASSWORD`
-- `PORT` (por defecto 8088)
+```bash
+openssl rand -base64 48
+```
+
+### Windows PowerShell
+
+```powershell
+$env:DB_USERNAME="tu_usuario"
+$env:DB_PASSWORD="tu_password"
+$env:JWT_SECRET="<secreto_generado>"
+.\mvnw.cmd spring-boot:run
+```
+
+### Linux / macOS / Git Bash
+
+```bash
+export DB_USERNAME="tu_usuario"
+export DB_PASSWORD="tu_password"
+export JWT_SECRET="$(openssl rand -base64 48)"
+./mvnw spring-boot:run
+```
+
+## Datos de Prueba (solo desarrollo)
+
+Por defecto `spring.sql.init.mode=never`, por lo que **no se cargan usuarios, comercios ni productos de ejemplo**. Para cargar el archivo `src/main/resources/data-dev.sql`:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="dev"
+.\mvnw.cmd spring-boot:run
+```
+
+Las cuentas semilla de ese archivo son solo para desarrollo local. No las uses en producción, no publiques sus contraseñas y rótalas o elimínalas antes de desplegar. En un entorno real, crea usuarios con el endpoint de registro y provisiona el administrador por un mecanismo seguro.
 
 ## Pasos para Ejecutar el Proyecto
 
 ### 1. Clonar o descargar el repositorio
+
 Abrir la terminal en la carpeta raíz del proyecto.
 
-### 2. Compilar y verificar pruebas unitarias
-Ejecutar el siguiente comando para validar que todas las pruebas pasen y se compilen los recursos:
+### 2. Compilar y ejecutar las pruebas
 
 En Windows (PowerShell / CMD):
+
 ```cmd
 .\mvnw.cmd clean test
 ```
 
 En Linux / macOS / Git Bash:
+
 ```bash
 ./mvnw clean test
 ```
 
-### 3. Iniciar la aplicacion
-Para arrancar el servidor backend en el puerto 8088:
+Las pruebas incluyen casos unitarios y pruebas de concurrencia con H2 que verifican que no se venda stock de más y que una cancelación concurrente restaure el inventario una sola vez.
 
-En Windows:
-```cmd
+### 3. Iniciar la aplicación
+
+Con las variables de entorno definidas:
+
+```powershell
 .\mvnw.cmd spring-boot:run
-```
-
-En Linux / macOS / Git Bash:
-```bash
-./mvnw spring-boot:run
 ```
 
 El servidor estará listo cuando en la consola se muestre el mensaje `Started DeliveryApplication`.
 
-## Autenticacion y Roles de Usuario
+## Autenticación y Roles de Usuario
 
 La seguridad de la API requiere un encabezado HTTP de autorización para los endpoints protegidos:
-`Authorization: Bearer <TOKEN_JWT>`
 
-Usuarios semilla creados por defecto al iniciar la base de datos (Contraseña para todos: `123456`):
+```text
+Authorization: Bearer <TOKEN_JWT>
+```
+
+Roles disponibles:
 
 1. **Administrador (`ADMIN`)**
-   - Email: `admin@delivery.com`
-   - Permisos: Registro de comercios y creación de productos.
+   - Registro de comercios y creación de productos.
 
 2. **Repartidor (`REPARTIDOR`)**
-   - Email: `repartidor@delivery.com`
-   - Permisos: Visualización de pedidos disponibles y actualización de estado de entrega.
+   - Visualización de pedidos disponibles y actualización del estado de entrega.
 
 3. **Cliente (`CLIENTE`)**
-   - Email: `cliente@delivery.com`
-   - Permisos: Consulta de comercios, catálogo de productos, creación de pedidos y cancelación.
+   - Consulta de comercios, catálogo de productos, creación de pedidos y cancelación.
+
+Los usuarios de ejemplo solo existen si activas el perfil `dev`.
 
 ## Endpoints Principales
 
-### Autenticacion (/api/v1/auth)
+### Autenticación (/api/v1/auth)
+
 - `POST /api/v1/auth/register` - Registro público de clientes.
 - `POST /api/v1/auth/login` - Autenticación y generación de token JWT.
 
 ### Comercios y Productos (/api/v1/comercios)
+
 - `GET /api/v1/comercios` - Listar comercios activos (filtro opcional por `categoria`).
 - `POST /api/v1/comercios` - Crear nuevo comercio (Solo ADMIN).
 - `GET /api/v1/comercios/{id}/productos` - Consultar productos de un comercio.
 - `POST /api/v1/comercios/{id}/productos` - Agregar producto a un comercio (Solo ADMIN).
 
 ### Pedidos (/api/v1/pedidos)
-- `POST /api/v1/pedidos` - Crear pedido con cálculo automático de envío Q20.00 y descuento de stock (Solo CLIENTE).
+
+- `POST /api/v1/pedidos` - Crear pedido con cálculo automático de envío Q20.00 y descuento atómico de stock (Solo CLIENTE).
 - `GET /api/v1/pedidos/mis-pedidos` - Historial de pedidos del cliente autenticado (Solo CLIENTE).
 - `GET /api/v1/pedidos/disponibles` - Listar pedidos pendientes de entrega (REPARTIDOR / ADMIN).
 - `PATCH /api/v1/pedidos/{id}/estado` - Cambiar estado de envío del pedido (REPARTIDOR / ADMIN).
-- `PATCH /api/v1/pedidos/{id}/cancelar` - Cancelar pedido en estado PENDIENTE y restaurar stock (CLIENTE / ADMIN).
+- `PATCH /api/v1/pedidos/{id}/cancelar` - Cancelar pedido en estado PENDIENTE y restaurar stock una sola vez (CLIENTE / ADMIN).
 
-## Pruebas de Carga y Rendimiento
+> La cancelación debe realizarse por `/cancelar`. El cambio de estado genérico ya no permite pasar a `CANCELADO`, para evitar cancelar un pedido sin devolver el inventario.
 
-El proyecto cuenta con un script para pruebas de estrés de alta concurrencia (500 peticiones con 50 hilos concurrentes):
+## Pruebas de Integración con Scripts
 
-En Git Bash / Linux:
+Los scripts requieren que la aplicación esté corriendo y que las contraseñas se pasen por variables de entorno. No contienen credenciales hardcodeadas.
+
+### test-fastorder.sh
+
 ```bash
-./test-stress.sh
+export ADMIN_PASSWORD="<password_admin>"
+export REPARTIDOR_PASSWORD="<password_repartidor>"
+export TEST_CLIENT_PASSWORD="<password_cliente_prueba>"
+./test-fastorder.sh
 ```
 
-En PowerShell:
-```powershell
-.\test-stress.ps1
+### test-api3.sh
+
+```bash
+export ADMIN_PASS="<password_admin>"
+export CLIENTE_PASS="<password_cliente>"
+./test-api3.sh
 ```
 
-Los resultados consolidados por código HTTP se guardan automáticamente en `stress-results.txt`.
+## Seguridad e Historial de Git
+
+Los secretos y credenciales fueron retirados del código actual. Sin embargo, si el repositorio estuvo expuesto, los valores antiguos deben considerarse comprometidos:
+
+- Rota la contraseña del usuario de MySQL.
+- Genera un nuevo `JWT_SECRET` (esto invalida todos los tokens emitidos).
+- Revisa `SECURITY.md` para ver los commits afectados y el procedimiento de purga del historial.

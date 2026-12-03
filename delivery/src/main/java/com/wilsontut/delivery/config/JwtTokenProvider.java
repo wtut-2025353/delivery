@@ -16,15 +16,30 @@ import java.util.Date;
 @Component
 public class JwtTokenProvider {
 
-    @Value("${jwt.secret:DeliverySuperSecretKeyForJWTGeneration2025353KinalAppAuthSecretKeyHere!}")
-    private String jwtSecret;
+    private static final int MIN_SECRET_BYTES = 32;
 
-    @Value("${jwt.expiration:86400000}") // 24 hours default
-    private long jwtExpirationInMs;
+    private final Key signingKey;
+    private final long jwtExpirationInMs;
 
-    private Key getSigningKey() {
+    public JwtTokenProvider(
+            @Value("${jwt.secret:}") String jwtSecret,
+            @Value("${jwt.expiration:86400000}") long jwtExpirationInMs) {
+
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException(
+                    "La variable de entorno JWT_SECRET es obligatoria. " +
+                    "Genera un secreto aleatorio de al menos 32 bytes antes de iniciar la aplicación.");
+        }
+
         byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
-        return Keys.hmacShaKeyFor(keyBytes);
+        if (keyBytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT_SECRET debe tener al menos " + MIN_SECRET_BYTES + " bytes (actual: " +
+                    keyBytes.length + "). Genera un secreto más largo y aleatorio.");
+        }
+
+        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
+        this.jwtExpirationInMs = jwtExpirationInMs;
     }
 
     public String generateToken(String email, Rol rol) {
@@ -36,13 +51,13 @@ public class JwtTokenProvider {
                 .claim("rol", rol.name())
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .signWith(signingKey, SignatureAlgorithm.HS256)
                 .compact();
     }
 
     public String getEmailFromToken(String token) {
         Claims claims = Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())
+                .setSigningKey(signingKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
@@ -51,7 +66,7 @@ public class JwtTokenProvider {
 
     public String getRoleFromToken(String token) {
         Claims claims = Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())
+                .setSigningKey(signingKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
@@ -61,7 +76,7 @@ public class JwtTokenProvider {
     public boolean validateToken(String token) {
         try {
             Jwts.parserBuilder()
-                    .setSigningKey(getSigningKey())
+                    .setSigningKey(signingKey)
                     .build()
                     .parseClaimsJws(token);
             return true;
